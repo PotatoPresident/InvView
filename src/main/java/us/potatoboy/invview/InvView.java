@@ -7,6 +7,8 @@ import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -15,6 +17,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.storage.LevelResource;
@@ -22,6 +25,7 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.function.Predicate;
 
 public class InvView implements ModInitializer {
     private static MinecraftServer minecraftServer;
@@ -39,19 +43,19 @@ public class InvView implements ModInitializer {
 
             LiteralCommandNode<CommandSourceStack> viewNode = Commands
                     .literal("view")
-                    .requires(Permissions.require("invview.command.root", 2))
+                    .requires(requireCommandPermission("invview.command.root"))
                     .build();
 
             LiteralCommandNode<CommandSourceStack> invNode = Commands
                     .literal("inv")
-                    .requires(Permissions.require("invview.command.inv", 2))
+                    .requires(requireCommandPermission("invview.command.inv"))
                     .then(Commands.argument("target", GameProfileArgument.gameProfile())
                             .executes(ViewCommand::inv))
                     .build();
 
             LiteralCommandNode<CommandSourceStack> echestNode = Commands
                     .literal("echest")
-                    .requires(Permissions.require("invview.command.echest", 2))
+                    .requires(requireCommandPermission("invview.command.echest"))
                     .then(Commands.argument("target", GameProfileArgument.gameProfile())
                             .executes(ViewCommand::eChest))
                     .build();
@@ -83,6 +87,23 @@ public class InvView implements ModInitializer {
         });
 
         ServerLifecycleEvents.SERVER_STARTING.register(this::onLogicalServerStarting);
+    }
+
+    private static Predicate<CommandSourceStack> requireCommandPermission(final String permission) {
+        final Predicate<PermissionContext> permissionCheck = (final PermissionContext context) -> {
+            final boolean operator = context.permissionLevel().isEqualOrHigherThan(PermissionLevel.GAMEMASTERS);
+            final Object source = context.get(PermissionContext.COMMAND_SOURCE_STACK);
+
+            if (source instanceof final CommandSourceStack commandSource) {
+                return Permissions.check(commandSource, permission, operator);
+            } else if (context.get(PermissionContext.ENTITY) instanceof final ServerPlayer player) {
+                return Permissions.check(player.createCommandSourceStack(), permission, operator);
+            } else {
+                return operator;
+            }
+        };
+
+        return PermissionPredicates.custom(permissionCheck, false);
     }
 
     private void onLogicalServerStarting(MinecraftServer server) {

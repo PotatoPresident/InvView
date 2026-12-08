@@ -52,13 +52,13 @@ public class ViewCommand {
                 gui.setTitle(requestedPlayer.getName());
                 addBackground(gui);
                 for (int i = 0; i < requestedPlayer.getInventory().getContainerSize(); i++) {
-                    gui.setSlot(i, canModify ? new Slot(requestedPlayer.getInventory(), i, 0, 0)
+                    gui.setSlot(i, canModify ? new Slot(requestedPlayer.getInventory(), i, 0, 0, Slot.Section.CONTAINER)
                             : new UnmodifiableSlot(requestedPlayer.getInventory(), i));
                 }
 
                 gui.open();
             }
-        });
+        }, context.getSource().getServer());
 
         return 1;
     }
@@ -87,12 +87,13 @@ public class ViewCommand {
                 addBackground(gui);
                 for (int i = 0; i < requestedEchest.getContainerSize(); i++) {
                     gui.setSlot(i,
-                            canModify ? new Slot(requestedEchest, i, 0, 0) : new UnmodifiableSlot(requestedEchest, i));
+                            canModify ? new Slot(requestedEchest, i, 0, 0, Slot.Section.CONTAINER)
+                                    : new UnmodifiableSlot(requestedEchest, i));
                 }
 
                 gui.open();
             }
-        });
+        }, context.getSource().getServer());
 
         return 1;
     }

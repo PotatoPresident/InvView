@@ -7,7 +7,7 @@ import net.minecraft.world.item.ItemStack;
 
 public class UnmodifiableSlot extends Slot {
     public UnmodifiableSlot(Container inventory, int index) {
-        super(inventory, index, 0, 0);
+        super(inventory, index, 0, 0, Section.CONTAINER);
     }
 
     @Override
