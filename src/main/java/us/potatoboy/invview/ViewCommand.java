@@ -6,7 +6,9 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
 import eu.pb4.sgui.api.elements.GuiElementBuilder;
 import eu.pb4.sgui.api.gui.SimpleGui;
-import me.lucko.fabric.api.permissions.v0.Permissions;
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionContextOwner;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.GameProfileArgument;
 import net.minecraft.core.registries.Registries;
@@ -30,35 +32,39 @@ import us.potatoboy.invview.gui.UnmodifiableSlot;
 import us.potatoboy.invview.mixin.EntityAccessor;
 
 import java.util.Optional;
+import java.util.function.Predicate;
 
 public class ViewCommand {
     private static final MinecraftServer minecraftServer = InvView.getMinecraftServer();
 
-    private static final String permProtected = "invview.protected";
-    private static final String permModify = "invview.can_modify";
+    private static final Predicate<PermissionContextOwner> permProtected = PermissionPredicates.require(InvView.id("protected"), false);
+    private static final Predicate<PermissionContextOwner> permModify = PermissionPredicates.require(InvView.id("can_modify"), true);
     private static final String msgProtected = "Requested inventory is protected";
 
     public static int inv(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayer();
         ServerPlayer requestedPlayer = getRequestedPlayer(context);
+        MinecraftServer server = context.getSource().getServer();
 
-        boolean canModify = Permissions.check(context.getSource(), permModify, true);
+        boolean canModify = permModify.test(context.getSource());
 
-        Permissions.check(requestedPlayer.getUUID(), permProtected, false).thenAcceptAsync(isProtected -> {
-            if (isProtected) {
-                context.getSource().sendFailure(Component.literal(msgProtected));
-            } else {
-                SimpleGui gui = new SavingPlayerDataGui(MenuType.GENERIC_9x5, player, requestedPlayer);
-                gui.setTitle(requestedPlayer.getName());
-                addBackground(gui);
-                for (int i = 0; i < requestedPlayer.getInventory().getContainerSize(); i++) {
-                    gui.setSlot(i, canModify ? new Slot(requestedPlayer.getInventory(), i, 0, 0, Slot.Section.CONTAINER)
-                            : new UnmodifiableSlot(requestedPlayer.getInventory(), i));
-                }
+        PermissionContext.offlinePlayer(requestedPlayer.getUUID(), server)
+                .thenApply(permProtected::test)
+                .thenAcceptAsync(isProtected -> {
+                    if (isProtected) {
+                        context.getSource().sendFailure(Component.literal(msgProtected));
+                    } else {
+                        SimpleGui gui = new SavingPlayerDataGui(MenuType.GENERIC_9x5, player, requestedPlayer);
+                        gui.setTitle(requestedPlayer.getName());
+                        addBackground(gui);
+                        for (int i = 0; i < requestedPlayer.getInventory().getContainerSize(); i++) {
+                            gui.setSlot(i, canModify ? new Slot(requestedPlayer.getInventory(), i, 0, 0, Slot.Section.CONTAINER)
+                                    : new UnmodifiableSlot(requestedPlayer.getInventory(), i));
+                        }
 
-                gui.open();
-            }
-        }, context.getSource().getServer());
+                        gui.open();
+                    }
+                }, context.getSource().getServer());
 
         return 1;
     }
@@ -66,34 +72,37 @@ public class ViewCommand {
     public static int eChest(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayer();
         ServerPlayer requestedPlayer = getRequestedPlayer(context);
+        MinecraftServer server = context.getSource().getServer();
         PlayerEnderChestContainer requestedEchest = requestedPlayer.getEnderChestInventory();
 
-        boolean canModify = Permissions.check(context.getSource(), permModify, true);
+        boolean canModify = permModify.test(context.getSource());
 
-        Permissions.check(requestedPlayer.getUUID(), permProtected, false).thenAcceptAsync(isProtected -> {
-            if (isProtected) {
-                context.getSource().sendFailure(Component.literal(msgProtected));
-            } else {
-                MenuType<?> screenHandlerType = switch (requestedEchest.getContainerSize()) {
-                    case 9 -> MenuType.GENERIC_9x1;
-                    case 18 -> MenuType.GENERIC_9x2;
-                    case 36 -> MenuType.GENERIC_9x4;
-                    case 45 -> MenuType.GENERIC_9x5;
-                    case 54 -> MenuType.GENERIC_9x6;
-                    default -> MenuType.GENERIC_9x3;
-                };
-                SimpleGui gui = new SavingPlayerDataGui(screenHandlerType, player, requestedPlayer);
-                gui.setTitle(requestedPlayer.getName());
-                addBackground(gui);
-                for (int i = 0; i < requestedEchest.getContainerSize(); i++) {
-                    gui.setSlot(i,
-                            canModify ? new Slot(requestedEchest, i, 0, 0, Slot.Section.CONTAINER)
-                                    : new UnmodifiableSlot(requestedEchest, i));
-                }
+        PermissionContext.offlinePlayer(requestedPlayer.getUUID(), server)
+                .thenApply(permProtected::test)
+                .thenAcceptAsync(isProtected -> {
+                    if (isProtected) {
+                        context.getSource().sendFailure(Component.literal(msgProtected));
+                    } else {
+                        MenuType<?> screenHandlerType = switch (requestedEchest.getContainerSize()) {
+                            case 9 -> MenuType.GENERIC_9x1;
+                            case 18 -> MenuType.GENERIC_9x2;
+                            case 36 -> MenuType.GENERIC_9x4;
+                            case 45 -> MenuType.GENERIC_9x5;
+                            case 54 -> MenuType.GENERIC_9x6;
+                            default -> MenuType.GENERIC_9x3;
+                        };
+                        SimpleGui gui = new SavingPlayerDataGui(screenHandlerType, player, requestedPlayer);
+                        gui.setTitle(requestedPlayer.getName());
+                        addBackground(gui);
+                        for (int i = 0; i < requestedEchest.getContainerSize(); i++) {
+                            gui.setSlot(i,
+                                    canModify ? new Slot(requestedEchest, i, 0, 0, Slot.Section.CONTAINER)
+                                            : new UnmodifiableSlot(requestedEchest, i));
+                        }
 
-                gui.open();
-            }
-        }, context.getSource().getServer());
+                        gui.open();
+                    }
+                }, context.getSource().getServer());
 
         return 1;
     }

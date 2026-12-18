@@ -46,7 +46,6 @@ dependencies {
     // PSA: Some older mods, compiled on Loom 0.2.1, might have outdated Maven POMs.
     // You may need to force-disable transitiveness on them.
     implementation include("eu.pb4:sgui:${project.sgui_version}")
-    implementation include("me.lucko:fabric-permissions-api:${project.permission_api_version}")
 
 //    modImplementation "dev.emi:trinkets:${project.trinkets_version}"
 //    modImplementation "com.github.apace100:apoli:${project.apoli_version}"
