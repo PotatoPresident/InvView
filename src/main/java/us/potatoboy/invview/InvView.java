@@ -3,18 +3,20 @@ package us.potatoboy.invview;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.mojang.logging.LogUtils;
 
-import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.GameProfileArgument;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.storage.LevelResource;
@@ -28,6 +30,7 @@ public class InvView implements ModInitializer {
     public static boolean isTrinkets = false;
     public static boolean isLuckPerms = false;
     public static boolean isApoli = false;
+    public static String MOD_ID = "invview";
 
     @Override
     public void onInitialize() {
@@ -39,19 +42,19 @@ public class InvView implements ModInitializer {
 
             LiteralCommandNode<CommandSourceStack> viewNode = Commands
                     .literal("view")
-                    .requires(Permissions.require("invview.command.root", 2))
+                    .requires(PermissionPredicates.require(id(".command.root"), PermissionLevel.GAMEMASTERS))
                     .build();
 
             LiteralCommandNode<CommandSourceStack> invNode = Commands
                     .literal("inv")
-                    .requires(Permissions.require("invview.command.inv", 2))
+                    .requires(PermissionPredicates.require(id("command.inv"), PermissionLevel.GAMEMASTERS))
                     .then(Commands.argument("target", GameProfileArgument.gameProfile())
                             .executes(ViewCommand::inv))
                     .build();
 
             LiteralCommandNode<CommandSourceStack> echestNode = Commands
                     .literal("echest")
-                    .requires(Permissions.require("invview.command.echest", 2))
+                    .requires(PermissionPredicates.require(id("command.echest"), PermissionLevel.GAMEMASTERS))
                     .then(Commands.argument("target", GameProfileArgument.gameProfile())
                             .executes(ViewCommand::eChest))
                     .build();
@@ -109,5 +112,9 @@ public class InvView implements ModInitializer {
 		} catch (Exception var11) {
 			LogUtils.getLogger().warn("Failed to save player data for {}", player.getName().getString());
 		}
+   }
+
+   public static Identifier id(String path) {
+      return Identifier.fromNamespaceAndPath(MOD_ID, path);
    }
 }
